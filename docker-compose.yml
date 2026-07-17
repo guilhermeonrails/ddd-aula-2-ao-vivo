@@ -1,0 +1,53 @@
+# docker-compose da Aula 2 — Modelagem Tática / Implementação (Caps. 4 a 6)
+#
+# O MESMO Docker atende os dois ambientes (referencial e aula) e os três
+# projetos. Rode os comandos de dentro da pasta onde este arquivo está.
+#
+# Construir a imagem (apenas na primeira vez):
+#   docker compose build
+#
+# Projetos 1 e 2 — rodam sozinhos, sem depender de mais nada:
+#   docker compose run --rm aula2 python projeto-1-value-objects/sem_ddd.py
+#   docker compose run --rm aula2 python projeto-2-modelo-de-dominio/sem_ddd.py
+#   (os com_ddd.py você constrói ao vivo com a turma)
+#
+# Projeto 3 — a API do banco precisa estar no ar:
+#   docker compose up -d banco-api        # sobe a API do banco (fica no ar)
+#   docker compose run --rm aula2 python projeto-3-anticorrupcao/com_ddd.py
+#   docker compose down                   # encerra a API ao terminar
+#
+# Shell interativo (Python 3.14) dentro do container:
+#   docker compose run --rm aula2
+
+services:
+  # API do banco (Projeto 3) — sistema legado.
+  # Suba sob demanda com: docker compose up -d banco-api
+  banco-api:
+    build: .
+    image: ddd-aula-2
+    working_dir: /aula
+    volumes:
+      - .:/aula
+    command: python projeto-3-anticorrupcao/sistema_legado.py
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 2s
+      timeout: 3s
+      retries: 5
+
+  aula2:
+    build: .
+    image: ddd-aula-2
+    working_dir: /aula
+    # Monta a pasta no container: editar no host reflete na hora
+    volumes:
+      - .:/aula
+    # Dentro do Docker, a API do banco (Projeto 3) é acessível pelo nome do serviço
+    environment:
+      BANCO_API_URL: http://banco-api:8000
+    # Permite shell interativo (docker compose run aula2)
+    stdin_open: true
+    tty: true
+    command: bash
